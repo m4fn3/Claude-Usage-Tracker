@@ -16,6 +16,10 @@ final class StatusBarUIManager {
     // Dictionary to hold status items keyed by profile ID (multi-profile mode)
     private var multiProfileStatusItems: [UUID: NSStatusItem] = [:]
 
+    // Single-profile mode: extra side-by-side items for the NON-active profiles,
+    // drawn with the same Session+Week ring icon as the primary item.
+    private var extraProfileItems: [UUID: NSStatusItem] = [:]
+
     // Peak hours indicator (independent of metric system)
     private var peakHoursStatusItem: NSStatusItem?
     private var peakHoursTimer: Timer?
@@ -224,6 +228,8 @@ final class StatusBarUIManager {
             NSStatusBar.system.removeStatusItem(statusItem)
         }
         multiProfileStatusItems.removeAll()
+
+        removeAllExtraProfileItems()
 
         isMultiProfileMode = false
 
@@ -621,19 +627,76 @@ final class StatusBarUIManager {
 
     /// Get button for a specific profile (multi-profile mode)
     func button(for profileId: UUID) -> NSStatusBarButton? {
-        return multiProfileStatusItems[profileId]?.button
+        return multiProfileStatusItems[profileId]?.button ?? extraProfileItems[profileId]?.button
     }
 
     /// Find which profile ID owns the given button (multi-profile mode)
     func profileId(for sender: NSStatusBarButton?) -> UUID? {
         guard let sender = sender else { return nil }
 
-        for (profileId, statusItem) in multiProfileStatusItems {
+        for (profileId, statusItem) in multiProfileStatusItems.merging(extraProfileItems, uniquingKeysWith: { a, _ in a }) {
             if statusItem.button === sender {
                 return profileId
             }
         }
         return nil
+    }
+
+    // MARK: - Extra Profile Items (single mode, side by side)
+
+    /// Adds/removes one status item per extra profile so every account shows its own
+    /// ring icon next to the primary one. Idempotent; call whenever profiles change.
+    func syncExtraProfileItems(profiles: [Profile], target: AnyObject, action: Selector) {
+        let wanted = Set(profiles.map { $0.id })
+
+        for id in Set(extraProfileItems.keys).subtracting(wanted) {
+            removeExtraProfileItem(id)
+        }
+
+        for profile in profiles where extraProfileItems[profile.id] == nil {
+            let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            statusItem.autosaveName = Self.autosaveName(forProfileId: profile.id)
+            statusItem.isVisible = true
+            if let button = statusItem.button {
+                button.action = action
+                button.target = target
+                button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            }
+            extraProfileItems[profile.id] = statusItem
+        }
+    }
+
+    /// Paints each extra item with that profile's own usage and icon config.
+    func updateExtraProfileButtons(profiles: [Profile]) {
+        for profile in profiles {
+            guard let button = extraProfileItems[profile.id]?.button else { continue }
+            let config = profile.iconConfig
+            let menuBarIsDark = button.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let image = renderer.createSideBySideIcon(
+                usage: profile.claudeUsage ?? ClaudeUsage.empty,
+                apiUsage: profile.apiUsage,
+                globalConfig: config,
+                isDarkMode: menuBarIsDark,
+                colorMode: config.colorMode,
+                singleColorHex: config.singleColorHex
+            )
+            image.isTemplate = config.colorMode == .monochrome && !config.showPaceMarker
+            setButtonImage(button, image: image)
+        }
+    }
+
+    private func removeExtraProfileItem(_ id: UUID) {
+        guard let item = extraProfileItems.removeValue(forKey: id) else { return }
+        if let button = item.button {
+            button.image = nil
+            button.action = nil
+            button.target = nil
+        }
+        NSStatusBar.system.removeStatusItem(item)
+    }
+
+    private func removeAllExtraProfileItems() {
+        for id in Array(extraProfileItems.keys) { removeExtraProfileItem(id) }
     }
 
     // MARK: - UI Updates

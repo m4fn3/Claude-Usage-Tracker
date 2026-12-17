@@ -522,8 +522,7 @@ class MenuBarManager: NSObject, ObservableObject {
         guard let button = clickedButton else { return }
 
         // In multi-profile mode, determine which profile was clicked
-        if statusBarUIManager?.isInMultiProfileMode == true,
-           let profileId = statusBarUIManager?.profileId(for: button),
+        if let profileId = statusBarUIManager?.profileId(for: button),
            let profile = profileManager.profiles.first(where: { $0.id == profileId }) {
             // Set the clicked profile data
             clickedProfileId = profileId
@@ -709,6 +708,35 @@ class MenuBarManager: NSObject, ObservableObject {
                 usage: usage,
                 apiUsage: apiUsage
             )
+
+            // Show the other accounts next to the active one, same ring style.
+            // ponytail: only for the combined Session+Week icon; per-metric layouts stay active-only.
+            let others = extraProfilesForMenuBar()
+            statusBarUIManager?.syncExtraProfileItems(profiles: others, target: self, action: #selector(togglePopover))
+            statusBarUIManager?.updateExtraProfileButtons(profiles: others)
+        }
+    }
+
+    /// Non-active profiles that get their own menu bar item in single mode.
+    private func extraProfilesForMenuBar() -> [Profile] {
+        guard let active = profileManager.activeProfile, active.iconConfig.combineSideBySide else { return [] }
+        return profileManager.profiles.filter { $0.id != active.id && $0.isSelectedForDisplay && $0.hasAnyCredentials }
+    }
+
+    /// Fetches usage for the non-active profiles shown in the menu bar, then repaints.
+    private func refreshExtraProfiles() {
+        let others = extraProfilesForMenuBar()
+        guard !others.isEmpty else { return }
+        Task {
+            for profile in others {
+                do {
+                    let newUsage = try await fetchUsageForProfile(profile)
+                    await MainActor.run { self.profileManager.saveClaudeUsage(newUsage, for: profile.id) }
+                } catch {
+                    LoggingService.shared.logError("Failed to refresh extra profile '\(profile.name)': \(error.localizedDescription)")
+                }
+            }
+            await MainActor.run { self.updateAllStatusBarIcons() }
         }
     }
 
@@ -1212,7 +1240,8 @@ class MenuBarManager: NSObject, ObservableObject {
             return
         }
 
-        // Single profile mode - refresh only active profile
+        // Single profile mode - refresh active profile (+ other accounts shown side by side)
+        refreshExtraProfiles()
         guard let profile = profileManager.activeProfile else {
             LoggingService.shared.log("MenuBarManager.refreshUsage: No active profile")
             return
