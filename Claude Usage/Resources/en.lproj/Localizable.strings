@@ -370,6 +370,8 @@
 "claudecode.component_pace_marker" = "Pace marker";
 "claudecode.pace_marker_info" = "Colored by projected usage pace (green → purple)";
 "claudecode.component_resettime" = "Reset time";
+"claudecode.component_account_email" = "Account email";
+"claudecode.component_account_email_description" = "Show the active account's email address as an Acc: segment instead of the reset time";
 "claudecode.component_weekly" = "Show Weekly Usage";
 "claudecode.component_weekly_description" = "Weekly token usage with bar and reset time";
 "claudecode.component_extra_usage" = "Show Extra Usage";

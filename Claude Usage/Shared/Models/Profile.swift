@@ -110,6 +110,21 @@ struct Profile: Codable, Identifiable, Equatable {
         self.lastUsedAt = lastUsedAt
     }
 
+    // MARK: - Account Identity
+
+    /// Email address captured from Claude Code's `oauthAccount` object.
+    /// Nil when the profile has never been synced with a CLI account.
+    var accountEmailAddress: String? {
+        guard let json = oauthAccountJSON,
+              let data = json.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let email = obj["emailAddress"] as? String,
+              !email.isEmpty else {
+            return nil
+        }
+        return email
+    }
+
     // MARK: - Codable (secrets excluded — #267 / GHSA-mfxh-xpwm-23c7)
 
     /// When set to `true` in `encoder.userInfo`, the credential fields are included

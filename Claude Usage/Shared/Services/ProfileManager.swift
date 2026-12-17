@@ -269,6 +269,15 @@ class ProfileManager: ObservableObject {
             LoggingService.shared.logError("Failed to update statusline profile name (non-fatal)", error: error)
         }
 
+        // Follow the active account's email in the statusline config
+        do {
+            try StatuslineService.shared.updateAccountEmailInConfig(
+                StatuslineService.shared.resolvedAccountEmail(for: updated)
+            )
+        } catch {
+            LoggingService.shared.logError("Failed to update statusline account email (non-fatal)", error: error)
+        }
+
         switchingSemaphore = false
         isSwitchingProfile = false
 

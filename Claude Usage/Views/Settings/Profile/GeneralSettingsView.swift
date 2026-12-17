@@ -75,11 +75,12 @@ struct GeneralSettingsView: View {
                                 title: "general.autostart_toggle".localized,
                                 description: "general.autostart_description".localized,
                                 isOn: Binding(
-                                    get: { profile.autoStartSessionEnabled },
+                                    get: { profileManager.profiles.contains { $0.autoStartSessionEnabled } },
                                     set: { newValue in
-                                        var updated = profile
-                                        updated.autoStartSessionEnabled = newValue
-                                        profileManager.updateProfile(updated)
+                                        // Applies to all accounts
+                                        for p in profileManager.profiles {
+                                            profileManager.updateAutoStartSessionEnabled(newValue, for: p.id)
+                                        }
                                     }
                                 )
                             )

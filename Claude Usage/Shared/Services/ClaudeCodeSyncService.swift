@@ -700,6 +700,19 @@ class ClaudeCodeSyncService {
         return jsonString
     }
 
+    /// Email address from the current Claude Code `oauthAccount` config, if any.
+    /// Used as a fallback when a Tracker profile has never captured that JSON.
+    func currentOAuthAccountEmail() -> String? {
+        guard let json = readOAuthAccount(),
+              let data = json.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let email = obj["emailAddress"] as? String,
+              !email.isEmpty else {
+            return nil
+        }
+        return email
+    }
+
     /// Extracts a stable account identity from an `oauthAccount` JSON string.
     /// Prefers `accountUuid` (stable across logins), falls back to `emailAddress`.
     /// Returns nil if the JSON is missing or has neither field.

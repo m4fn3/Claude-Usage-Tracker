@@ -26,6 +26,7 @@ class SharedDataStore {
         static let statuslineShowUsage = "statuslineShowUsage"
         static let statuslineShowProgressBar = "statuslineShowProgressBar"
         static let statuslineShowResetTime = "statuslineShowResetTime"
+        static let statuslineShowAccountEmail = "statuslineShowAccountEmail"
         static let statuslineShowProfile = "statuslineShowProfile"
         static let statuslineShowPaceMarker = "statuslineShowPaceMarker"
         static let statuslinePaceMarkerStepColors = "statuslinePaceMarkerStepColors"
@@ -195,6 +196,19 @@ class SharedDataStore {
             return true
         }
         return defaults.bool(forKey: Keys.statuslineShowResetTime)
+    }
+
+    func saveStatuslineShowAccountEmail(_ show: Bool) {
+        defaults.set(show, forKey: Keys.statuslineShowAccountEmail)
+    }
+
+    func loadStatuslineShowAccountEmail() -> Bool {
+        // Default true: show the account address at the right of the usage segment,
+        // falling back to the reset time when no email is known.
+        if defaults.object(forKey: Keys.statuslineShowAccountEmail) == nil {
+            return true
+        }
+        return defaults.bool(forKey: Keys.statuslineShowAccountEmail)
     }
 
     func saveStatuslineShowContext(_ show: Bool) {

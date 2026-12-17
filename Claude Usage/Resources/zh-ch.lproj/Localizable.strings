@@ -371,6 +371,8 @@
 "claudecode.component_pace_marker" = "节奏标记";
 "claudecode.pace_marker_info" = "在已用时间位置显示彩色标记";
 "claudecode.component_resettime" = "重置时间";
+"claudecode.component_account_email" = "账号邮箱";
+"claudecode.component_account_email_description" = "显示当前账号的邮箱地址，替代重置时间";
 "claudecode.component_weekly" = "显示每周使用量";
 "claudecode.component_weekly_description" = "带进度条和重置时间的每周令牌使用量";
 "claudecode.component_extra_usage" = "显示额外使用量";

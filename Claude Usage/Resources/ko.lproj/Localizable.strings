@@ -486,6 +486,8 @@
 "claudecode.component_pace_marker" = "페이스 마커";
 "claudecode.pace_marker_info" = "경과 시간 위치에 색상 표시를 보여줍니다";
 "claudecode.component_resettime" = "리셋 시간";
+"claudecode.component_account_email" = "계정 이메일";
+"claudecode.component_account_email_description" = "리셋 시간 대신 활성 계정의 이메일 주소를 표시합니다";
 "claudecode.component_weekly" = "주간 사용량 표시";
 "claudecode.component_weekly_description" = "막대 및 초기화 시간이 포함된 주간 토큰 사용량";
 "claudecode.component_extra_usage" = "추가 사용량 표시";

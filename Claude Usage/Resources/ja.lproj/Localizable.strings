@@ -363,6 +363,8 @@
 "claudecode.component_pace_marker" = "ペースマーカー";
 "claudecode.pace_marker_info" = "経過時間位置にカラーマークを表示";
 "claudecode.component_resettime" = "リセット時刻";
+"claudecode.component_account_email" = "アカウントのメールアドレス";
+"claudecode.component_account_email_description" = "リセット時刻の代わりに「Acc: メールアドレス」を表示";
 "claudecode.component_weekly" = "週間使用量を表示";
 "claudecode.component_weekly_description" = "バーとリセット時間付きの週間トークン使用量";
 "claudecode.component_extra_usage" = "追加使用量を表示";

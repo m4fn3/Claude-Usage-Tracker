@@ -347,6 +347,8 @@
 "claudecode.component_pace_marker" = "Marcador de ritmo";
 "claudecode.pace_marker_info" = "Mostra uma marca colorida na posição do tempo decorrido";
 "claudecode.component_resettime" = "Hora de reinício";
+"claudecode.component_account_email" = "E-mail da conta";
+"claudecode.component_account_email_description" = "Mostrar o e-mail da conta ativa em vez do horário de reinício";
 "claudecode.component_weekly" = "Mostrar uso semanal";
 "claudecode.component_weekly_description" = "Uso semanal de tokens com barra e tempo de reinício";
 "claudecode.component_extra_usage" = "Mostrar uso extra";

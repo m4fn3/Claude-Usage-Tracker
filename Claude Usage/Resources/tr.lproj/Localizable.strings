@@ -368,6 +368,8 @@
 "claudecode.component_usage" = "Kullanım istatistikleri";
 "claudecode.component_progressbar" = "İlerleme çubuğu";
 "claudecode.component_resettime" = "Sıfırlanma zamanı";
+"claudecode.component_account_email" = "Hesap e-postası";
+"claudecode.component_account_email_description" = "Sıfırlama saati yerine etkin hesabın e-posta adresini göster";
 "claudecode.component_pace_marker" = "Tempo işaretçisi";
 "claudecode.pace_marker_info" = "Tahmini kullanım temposuna göre renklendirilir (yeşil → mor)";
 "claudecode.component_weekly" = "Haftalık Kullanımı Göster";

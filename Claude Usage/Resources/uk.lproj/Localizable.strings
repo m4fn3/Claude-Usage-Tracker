@@ -370,6 +370,8 @@
 "claudecode.component_pace_marker" = "Маркер темпу";
 "claudecode.pace_marker_info" = "Колір залежить від прогнозованого темпу використання (зелений → фіолетовий)";
 "claudecode.component_resettime" = "Час скидання";
+"claudecode.component_account_email" = "Ел. пошта облікового запису";
+"claudecode.component_account_email_description" = "Показувати ел. пошту активного облікового запису замість часу скидання";
 "claudecode.component_weekly" = "Показати тижневе використання";
 "claudecode.component_weekly_description" = "Тижневе використання токенів з баром та часом скидання";
 "claudecode.component_extra_usage" = "Показати додаткове використання";

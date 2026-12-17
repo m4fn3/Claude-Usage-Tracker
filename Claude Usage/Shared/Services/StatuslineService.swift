@@ -125,6 +125,8 @@ if [ -f "$config_file" ]; then
   show_bar=$SHOW_PROGRESS_BAR
   show_pace_marker=$SHOW_PACE_MARKER
   show_reset=$SHOW_RESET_TIME
+  show_account_email=$SHOW_ACCOUNT_EMAIL
+  account_email="$ACCOUNT_EMAIL"
   use_24h=$USE_24_HOUR_TIME
   show_context_label=$SHOW_CONTEXT_LABEL
   show_usage_label=$SHOW_USAGE_LABEL
@@ -160,6 +162,8 @@ else
   show_bar=1
   show_pace_marker=1
   show_reset=1
+  show_account_email=1
+  account_email=""
   use_24h=0
   show_context_label=1
   show_usage_label=1
@@ -191,6 +195,50 @@ input=$(cat)
 current_dir_path=$(echo "$input" | grep -o '"current_dir":"[^"]*"' | sed 's/"current_dir":"//;s/"$//')
 current_dir=$(basename "$current_dir_path")
 model=$(echo "$input" | grep -o '"display_name":"[^"]*"' | sed 's/"display_name":"//;s/"$//')
+# Effort level of the running session (low/medium/high/xhigh/max); Claude Code
+# sends it as "effort":{"level":...} only for models that support effort.
+effort=$(echo "$input" | grep -o '"effort"[[:space:]]*:[[:space:]]*{[[:space:]]*"level"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/"$//;s/.*"//')
+
+# Resolve the account email from the *running* Claude Code config dir so that
+# separate accounts (e.g. CLAUDE_CONFIG_DIR=~/.claude2) show their own address.
+# Falls back to the value the app injected into the shared config file.
+email_from_config_dir() {
+  local cfg_dir="${CLAUDE_CONFIG_DIR:-}"
+
+  # Fallback: derive the config dir from the transcript path Claude Code passes
+  # in the statusline JSON (e.g. /Users/me/.claude2/projects/<proj>/<id>.jsonl).
+  if [ -z "$cfg_dir" ]; then
+    local tp
+    tp=$(echo "$input" | grep -o '"transcript_path"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*:[[:space:]]*"//;s/"$//')
+    case "$tp" in
+      */projects/*)
+        cfg_dir="${tp%%/projects/*}"
+        ;;
+    esac
+  fi
+
+  local cfg_json=""
+  if [ -n "$cfg_dir" ]; then
+    cfg_json="${cfg_dir%/}/.claude.json"
+    # The default dir keeps its account file at ~/.claude.json, not ~/.claude/.claude.json
+    if [ ! -f "$cfg_json" ] && [ "${cfg_dir%/}" = "$HOME/.claude" ] && [ -f "$HOME/.claude.json" ]; then
+      cfg_json="$HOME/.claude.json"
+    fi
+  else
+    cfg_json="$HOME/.claude.json"
+    # No CLAUDE_CONFIG_DIR: a ~/.claude/.claude.json may still hold the account
+    if [ ! -f "$cfg_json" ] && [ -f "$HOME/.claude/.claude.json" ]; then
+      cfg_json="$HOME/.claude/.claude.json"
+    fi
+  fi
+  [ -f "$cfg_json" ] || return 0
+  grep -m1 '"emailAddress"' "$cfg_json" 2>/dev/null \
+    | sed 's/.*"emailAddress"[[:space:]]*:[[:space:]]*"//;s/".*//'
+}
+resolved_email=$(email_from_config_dir)
+if [ -n "$resolved_email" ]; then
+  account_email="$resolved_email"
+fi
 
 # Function to convert hex color to ANSI escape code
 hex_to_ansi() {
@@ -364,7 +412,9 @@ fi
 
 model_text=""
 if [ "$show_model" = "1" ] && [ -n "$model" ]; then
-  model_text="${YELLOW}${model}${RESET}"
+  model_label="$model"
+  [ -n "$effort" ] && model_label="${model} ${effort}"
+  model_text="${YELLOW}${model_label}${RESET}"
 fi
 
 profile_text=""
@@ -569,6 +619,11 @@ if [ "$show_usage" = "1" ]; then
         fi
       fi
 
+      # Account email is its own "Acc: …" segment, replacing the reset time
+      if [ "$show_account_email" = "1" ] && [ -n "$account_email" ]; then
+        reset_time_display=""
+      fi
+
       if [ "$show_usage_label" = "1" ]; then
         usage_text="${usage_color}Usage: ${utilization}%${progress_bar}${reset_time_display}${RESET}"
       else
@@ -588,6 +643,11 @@ if [ "$show_usage" = "1" ]; then
       usage_text="${YELLOW}~${RESET}"
     fi
   fi
+fi
+
+account_text=""
+if [ "$show_account_email" = "1" ] && [ -n "$account_email" ]; then
+  account_text="${MAGENTA}Acc: ${account_email}${RESET}"
 fi
 
 weekly_text=""
@@ -815,6 +875,12 @@ if [ -n "$usage_text" ]; then
   output="${output}${usage_text}"
 fi
 
+# Then account email
+if [ -n "$account_text" ]; then
+  [ -n "$output" ] && output="${output}${separator}"
+  output="${output}${account_text}"
+fi
+
 # Then weekly usage
 if [ -n "$weekly_text" ]; then
   [ -n "$output" ] && output="${output}${separator}"
@@ -926,6 +992,8 @@ printf "%s\\n" "$output"
         singleColorHex: String = "#00BFFF",
         showProfile: Bool,
         profileName: String,
+        showAccountEmail: Bool = false,
+        accountEmail: String = "",
         showWeekly: Bool = false,
         showWeeklyBar: Bool = true,
         showWeeklyPaceMarker: Bool = true,
@@ -949,6 +1017,9 @@ printf "%s\\n" "$output"
         }
 
         let elementColors = SharedDataStore.shared.loadStatuslineElementColors()
+        let escapedEmail = accountEmail
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
 
         let config = """
 SHOW_MODEL=\(showModel ? "1" : "0")
@@ -965,6 +1036,8 @@ USE_24_HOUR_TIME=\(use24HourTime ? "1" : "0")
 SHOW_CONTEXT_LABEL=\(showContextLabel ? "1" : "0")
 SHOW_USAGE_LABEL=\(showUsageLabel ? "1" : "0")
 SHOW_RESET_LABEL=\(showResetLabel ? "1" : "0")
+SHOW_ACCOUNT_EMAIL=\(showAccountEmail ? "1" : "0")
+ACCOUNT_EMAIL="\(escapedEmail)"
 COLOR_MODE=\(colorModeString)
 SINGLE_COLOR=\(singleColorHex)
 SHOW_PROFILE=\(showProfile ? "1" : "0")
@@ -1008,6 +1081,30 @@ ELEMENT_COLOR_EXTRA=\(elementColors.extraUsageBaseHex ?? "")
             content.replaceSubrange(range, with: "PROFILE_NAME=\"\(profileName)\"")
         } else {
             content += "\nPROFILE_NAME=\"\(profileName)\"\n"
+        }
+
+        try content.write(to: configPath, atomically: true, encoding: .utf8)
+    }
+
+    /// Updates only the account email in the statusline config file.
+    /// Called during profile switches so the displayed address follows the
+    /// active account without requiring the user to re-apply settings.
+    func updateAccountEmailInConfig(_ email: String) throws {
+        let configPath = Constants.ClaudePaths.claudeDirectory
+            .appendingPathComponent("statusline-config.txt")
+
+        guard FileManager.default.fileExists(atPath: configPath.path) else { return }
+
+        var content = try String(contentsOf: configPath, encoding: .utf8)
+        let escaped = email
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        let line = "ACCOUNT_EMAIL=\"\(escaped)\""
+
+        if let range = content.range(of: #"ACCOUNT_EMAIL="[^"]*""#, options: .regularExpression) {
+            content.replaceSubrange(range, with: line)
+        } else {
+            content += "\n\(line)\n"
         }
 
         try content.write(to: configPath, atomically: true, encoding: .utf8)
@@ -1109,6 +1206,15 @@ ELEMENT_COLOR_EXTRA=\(elementColors.extraUsageBaseHex ?? "")
     func updateScriptsIfInstalled() throws {
         guard isInstalled else { return }
         try installScripts(injectSessionKey: true)
+    }
+
+    /// Resolves the email address to show for a profile. Prefers the profile's
+    /// captured `oauthAccount`, falling back to Claude Code's live config so
+    /// profiles that were never CLI-synced still show the right address.
+    func resolvedAccountEmail(for profile: Profile?) -> String {
+        return profile?.accountEmailAddress
+            ?? ClaudeCodeSyncService.shared.currentOAuthAccountEmail()
+            ?? ""
     }
 
     /// Checks if active profile has a valid session key

@@ -349,6 +349,8 @@
 "claudecode.component_pace_marker" = "Tempo-Markierung";
 "claudecode.pace_marker_info" = "Zeigt einen farbigen Strich an der verstrichenen Zeitposition";
 "claudecode.component_resettime" = "Zurücksetzungszeit";
+"claudecode.component_account_email" = "Konto-E-Mail";
+"claudecode.component_account_email_description" = "E-Mail-Adresse des aktiven Kontos anstelle der Zurücksetzungszeit anzeigen";
 "claudecode.component_weekly" = "Wöchentliche Nutzung anzeigen";
 "claudecode.component_weekly_description" = "Wöchentliche Token-Nutzung mit Balken und Rücksetzzeit";
 "claudecode.component_extra_usage" = "Zusätzliche Nutzung anzeigen";

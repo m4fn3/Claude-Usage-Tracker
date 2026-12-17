@@ -22,6 +22,7 @@ struct ClaudeCodeView: View {
     @State private var showPaceMarker: Bool = SharedDataStore.shared.loadStatuslineShowPaceMarker()
     @State private var paceMarkerStepColors: Bool = SharedDataStore.shared.loadStatuslinePaceMarkerStepColors()
     @State private var showResetTime: Bool = SharedDataStore.shared.loadStatuslineShowResetTime()
+    @State private var showAccountEmail: Bool = SharedDataStore.shared.loadStatuslineShowAccountEmail()
     @State private var showProfile: Bool = SharedDataStore.shared.loadStatuslineShowProfile()
     @State private var use24HourTime: Bool = SharedDataStore.shared.loadStatuslineUse24HourTime()
     @State private var showUsageLabel: Bool = SharedDataStore.shared.loadStatuslineShowUsageLabel()
@@ -284,6 +285,12 @@ struct ClaudeCodeView: View {
                                         )
                                         .padding(.leading, DesignTokens.Spacing.cardPadding)
                                     }
+
+                                    SettingToggle(
+                                        title: "claudecode.component_account_email".localized,
+                                        description: "claudecode.component_account_email_description".localized,
+                                        isOn: $showAccountEmail
+                                    )
 
                                     Divider()
 
@@ -583,12 +590,14 @@ struct ClaudeCodeView: View {
         let ctxColor    = isPerElement ? previewContextColor   : TerminalColors.cyan
         let sepColor    = isPerElement ? previewSeparatorColor : TerminalColors.gray
         let usageColor  = isPerElement ? previewUsageColor(percentage: percentage) : TerminalColors.usageLevel(percentage)
+        let accountEmail = StatuslineService.shared.resolvedAccountEmail(for: profileManager.activeProfile)
+        let showAcc = showAccountEmail && !accountEmail.isEmpty
 
         return HStack(spacing: 0) {
             if showDirectory {
                 Text("claude-usage")
                     .foregroundColor(dirColor)
-                if showBranch || showModel || showProfile || showContext || showUsage {
+                if showBranch || showModel || showProfile || showContext || showUsage || showAcc {
                     Text(" │ ").foregroundColor(sepColor)
                 }
             }
@@ -596,7 +605,7 @@ struct ClaudeCodeView: View {
             if showBranch {
                 Text("⎇ main")
                     .foregroundColor(branchColor)
-                if showModel || showProfile || showContext || showUsage {
+                if showModel || showProfile || showContext || showUsage || showAcc {
                     Text(" │ ").foregroundColor(sepColor)
                 }
             }
@@ -604,7 +613,7 @@ struct ClaudeCodeView: View {
             if showModel {
                 Text("Opus")
                     .foregroundColor(modelColor)
-                if showProfile || showContext || showUsage {
+                if showProfile || showContext || showUsage || showAcc {
                     Text(" │ ").foregroundColor(sepColor)
                 }
             }
@@ -613,7 +622,7 @@ struct ClaudeCodeView: View {
                 let name = ProfileManager.shared.activeProfile?.name ?? "Profile"
                 Text(name)
                     .foregroundColor(profColor)
-                if showContext || showUsage {
+                if showContext || showUsage || showAcc {
                     Text(" │ ").foregroundColor(sepColor)
                 }
             }
@@ -627,7 +636,7 @@ struct ClaudeCodeView: View {
                     Text("\(ctxPrefix)48%")
                         .foregroundColor(ctxColor)
                 }
-                if showUsage {
+                if showUsage || showAcc {
                     Text(" │ ").foregroundColor(sepColor)
                 }
             }
@@ -661,7 +670,7 @@ struct ClaudeCodeView: View {
                     }
                 }
 
-                if showResetTime {
+                if showResetTime && !showAcc {
                     let resetTimeString = formatResetTime(usage?.sessionResetTime)
                     let resetPrefix = showResetLabel ? " → Reset: " : " → "
                     Text(resetPrefix + resetTimeString)
@@ -669,11 +678,19 @@ struct ClaudeCodeView: View {
                 }
             }
 
+            if showAcc {
+                if showDirectory || showBranch || showModel || showProfile || showContext || showUsage {
+                    Text(" │ ").foregroundColor(sepColor)
+                }
+                Text("Acc: " + accountEmail)
+                    .foregroundColor(profColor)
+            }
+
             if showWeekly && showUsage {
                 let usage = profileManager.activeProfile?.claudeUsage
                 let weeklyPct = usage != nil ? Int(usage!.weeklyPercentage) : 45
                 let weeklyColor = previewWeeklyColor(percentage: weeklyPct)
-                if showDirectory || showBranch || showModel || showProfile || showContext || showUsage {
+                if showDirectory || showBranch || showModel || showProfile || showContext || showUsage || showAcc {
                     Text(" │ ").foregroundColor(TerminalColors.gray)
                 }
                 let weeklyPrefix = showWeeklyLabel ? "Weekly: " : ""
@@ -703,7 +720,7 @@ struct ClaudeCodeView: View {
             }
 
             if showExtraUsage && showUsage {
-                if showDirectory || showBranch || showModel || showProfile || showContext || showUsage || (showWeekly && showUsage) {
+                if showDirectory || showBranch || showModel || showProfile || showContext || showUsage || showAcc || (showWeekly && showUsage) {
                     Text(" │ ").foregroundColor(TerminalColors.gray)
                 }
                 if let claudeUsage = profileManager.activeProfile?.claudeUsage,
@@ -720,7 +737,7 @@ struct ClaudeCodeView: View {
                 }
             }
 
-            if !showDirectory && !showBranch && !showModel && !showProfile && !showContext && !showUsage && !showWeekly && !showExtraUsage {
+            if !showDirectory && !showBranch && !showModel && !showProfile && !showContext && !showUsage && !showWeekly && !showExtraUsage && !showAcc {
                 Text("claudecode.preview_no_components".localized)
                     .foregroundColor(.secondary)
             }
@@ -853,7 +870,7 @@ struct ClaudeCodeView: View {
     /// Installs scripts, updates config file, and enables statusline in settings.json.
     private func applyConfiguration() {
         // Validate: at least one component must be selected
-        guard showModel || showDirectory || showBranch || showContext || showUsage || showProfile || showWeekly || showExtraUsage else {
+        guard showModel || showDirectory || showBranch || showContext || showUsage || showProfile || showWeekly || showExtraUsage || showAccountEmail else {
             statusMessage = "claudecode.error_no_components".localized
             isSuccess = false
             return
@@ -881,6 +898,7 @@ struct ClaudeCodeView: View {
         SharedDataStore.shared.saveStatuslineShowPaceMarker(showPaceMarker)
         SharedDataStore.shared.saveStatuslinePaceMarkerStepColors(paceMarkerStepColors)
         SharedDataStore.shared.saveStatuslineShowResetTime(showResetTime)
+        SharedDataStore.shared.saveStatuslineShowAccountEmail(showAccountEmail)
         SharedDataStore.shared.saveStatuslineShowProfile(showProfile)
         SharedDataStore.shared.saveStatuslineUse24HourTime(use24HourTime)
         SharedDataStore.shared.saveStatuslineShowContextLabel(showContextLabel)
@@ -915,6 +933,8 @@ struct ClaudeCodeView: View {
                 singleColorHex: singleColorHex,
                 showProfile: showProfile,
                 profileName: profileName,
+                showAccountEmail: showAccountEmail,
+                accountEmail: StatuslineService.shared.resolvedAccountEmail(for: ProfileManager.shared.activeProfile),
                 showWeekly: showWeekly,
                 showWeeklyBar: showWeeklyBar,
                 showWeeklyPaceMarker: showWeeklyPaceMarker,
@@ -949,6 +969,8 @@ struct ClaudeCodeView: View {
     /// Generates a preview of what the statusline will look like based on current selections.
     private func generatePreview() -> String {
         var parts: [String] = []
+        let accountEmail = StatuslineService.shared.resolvedAccountEmail(for: profileManager.activeProfile)
+        let showAcc = showAccountEmail && !accountEmail.isEmpty
 
         if showDirectory {
             parts.append("claude-usage")
@@ -996,7 +1018,7 @@ struct ClaudeCodeView: View {
                 usageText += " \(String(barChars))"
             }
 
-            if showResetTime {
+            if showResetTime && !showAcc {
                 if let resetTime = usage?.sessionResetTime {
                     let formatter = DateFormatter()
                     formatter.dateFormat = use24HourTime ? "HH:mm" : "h:mm a"
@@ -1009,6 +1031,10 @@ struct ClaudeCodeView: View {
             }
 
             parts.append(usageText)
+        }
+
+        if showAcc {
+            parts.append("Acc: \(accountEmail)")
         }
 
         if showWeekly && showUsage {
