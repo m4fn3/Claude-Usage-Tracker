@@ -94,6 +94,18 @@ final class DateExtensionsTests: XCTestCase {
         XCTAssertEqual(result, "< 1m")
     }
 
+    // MARK: - parseAPITimestamp
+
+    func testParseAPITimestampAcceptsWithAndWithoutFractionalSeconds() {
+        let expected = Date(timeIntervalSince1970: 1_797_519_600) // 2026-12-17T15:00:00Z
+        for s in ["2026-12-17T15:00:00Z", "2026-12-17T15:00:00+00:00",
+                  "2026-12-17T15:00:00.000Z", "2026-12-17T15:00:00.123456+00:00"] {
+            guard let d = Date.parseAPITimestamp(s) else { return XCTFail("failed to parse \(s)") }
+            XCTAssertEqual(d.timeIntervalSince1970, expected.timeIntervalSince1970, accuracy: 1, s)
+        }
+        XCTAssertNil(Date.parseAPITimestamp("not a date"))
+    }
+
     // MARK: - Helpers
 
     private func createDate(year: Int, month: Int, day: Int, hour: Int) -> Date {

@@ -1,6 +1,25 @@
 import Foundation
 
 extension Date {
+    // ISO8601DateFormatter is thread-safe; build these once.
+    private static let isoWithFraction: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    private static let isoNoFraction: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+
+    /// Parses an API timestamp such as `resets_at`. Accepts ISO 8601 with or
+    /// without fractional seconds (the API sends both, e.g.
+    /// "2026-12-17T15:00:00.123+00:00" and "2026-12-17T15:00:00Z").
+    static func parseAPITimestamp(_ string: String) -> Date? {
+        let s = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        return isoWithFraction.date(from: s) ?? isoNoFraction.date(from: s)
+    }
     /// Returns the next Monday at 12:59pm in the specified timezone
     func nextMonday1259pm(in timezone: TimeZone = .current) -> Date {
         var calendar = Calendar.current
