@@ -118,8 +118,9 @@ final class AutoStartSessionService {
     private func checkAllProfiles(source: String) async {
         LoggingService.shared.logDebug("AutoStartSessionService: Checking all profiles for auto-start (source: \(source))")
 
-        // Get all profiles with auto-start enabled
-        let profilesWithAutoStart = profileManager.profiles.filter { $0.autoStartSessionEnabled }
+        // Auto-start is account-wide: if enabled on any profile, run for every profile
+        let profilesWithAutoStart = profileManager.profiles.contains { $0.autoStartSessionEnabled }
+            ? profileManager.profiles : []
 
         guard !profilesWithAutoStart.isEmpty else {
             LoggingService.shared.logDebug("No profiles with auto-start enabled")
@@ -436,7 +437,7 @@ final class AutoStartSessionService {
 
         let messageBody: [String: Any] = [
             "prompt": "Hi",
-            "model": "claude-haiku-4-5-20251001",  // Ensures non-zero usage to prevent duplicate auto-starts
+            "model": "claude-haiku-5-5",  // Ensures non-zero usage to prevent duplicate auto-starts
             "timezone": "UTC"
         ]
         messageRequest.httpBody = try JSONSerialization.data(withJSONObject: messageBody)
