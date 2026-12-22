@@ -217,23 +217,32 @@ email_from_config_dir() {
     esac
   fi
 
-  local cfg_json=""
-  if [ -n "$cfg_dir" ]; then
-    cfg_json="${cfg_dir%/}/.claude.json"
-    # The default dir keeps its account file at ~/.claude.json, not ~/.claude/.claude.json
-    if [ ! -f "$cfg_json" ] && [ "${cfg_dir%/}" = "$HOME/.claude" ] && [ -f "$HOME/.claude.json" ]; then
-      cfg_json="$HOME/.claude.json"
-    fi
+  # The account lives in <config dir>/.claude.json, except for the default dir:
+  # without CLAUDE_CONFIG_DIR, Claude Code uses ~/.claude.json. A leftover
+  # ~/.claude/.claude.json can exist without any account in it, so try each
+  # candidate until one really has an email.
+  local candidates=()
+  if [ -z "$cfg_dir" ] || { [ -z "${CLAUDE_CONFIG_DIR:-}" ] && [ "${cfg_dir%/}" = "$HOME/.claude" ]; }; then
+    candidates=("$HOME/.claude.json" "$HOME/.claude/.claude.json")
   else
-    cfg_json="$HOME/.claude.json"
-    # No CLAUDE_CONFIG_DIR: a ~/.claude/.claude.json may still hold the account
-    if [ ! -f "$cfg_json" ] && [ -f "$HOME/.claude/.claude.json" ]; then
-      cfg_json="$HOME/.claude/.claude.json"
-    fi
+    candidates=("${cfg_dir%/}/.claude.json")
+    [ "${cfg_dir%/}" = "$HOME/.claude" ] && candidates+=("$HOME/.claude.json")
   fi
-  [ -f "$cfg_json" ] || return 0
-  grep -m1 '"emailAddress"' "$cfg_json" 2>/dev/null \
-    | sed 's/.*"emailAddress"[[:space:]]*:[[:space:]]*"//;s/".*//'
+
+  local cfg_json email
+  for cfg_json in "${candidates[@]}"; do
+    [ -f "$cfg_json" ] || continue
+    # Only the signed-in account ("oauthAccount"): "knownAccounts" also lists
+    # the emails of other accounts, in no useful order.
+    email=$(awk '
+      /"oauthAccount"[[:space:]]*:[[:space:]]*[{]/ { found = 1 }
+      found && /"emailAddress"/ { print; exit }
+    ' "$cfg_json" 2>/dev/null | sed 's/.*"emailAddress"[[:space:]]*:[[:space:]]*"//;s/".*//')
+    if [ -n "$email" ]; then
+      echo "$email"
+      return 0
+    fi
+  done
 }
 resolved_email=$(email_from_config_dir)
 if [ -n "$resolved_email" ]; then
